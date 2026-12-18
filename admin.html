@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4f1" />
+    <title>الإدارة — وِصال</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body class="admin-page">
+    <header class="topbar admin-topbar">
+      <a class="brand" href="/" aria-label="العودة إلى وِصال"><span class="brand-mark">و</span><span>وِصال</span></a>
+      <div class="top-actions">
+        <a class="back-link" href="/">العودة للموجز <span>←</span></a>
+        <button class="text-button" id="adminLogout">خروج</button>
+      </div>
+    </header>
+    <main class="admin-layout">
+      <section class="admin-welcome">
+        <div>
+          <span class="eyebrow">مساحة آمنة للجميع</span>
+          <h1>إدارة المجتمع</h1>
+          <p>راجِع البلاغات، وادِر حسابات وِصال من مكان واحد.</p>
+        </div>
+        <span class="admin-shield">♢</span>
+      </section>
+      <nav class="admin-tabs" aria-label="أقسام الإدارة">
+        <button class="selected" data-panel="reports">بلاغات المستخدمين <span id="pendingCount">٠</span></button>
+        <button data-panel="users">إدارة الحسابات</button>
+      </nav>
+      <section class="admin-panel" id="reportsPanel">
+        <div class="panel-heading">
+          <div><h2>قائمة البلاغات</h2><p>البلاغات الجديدة تحتاج مراجعة من مسؤول.</p></div>
+          <button class="refresh-button" id="refreshReports">تحديث ↻</button>
+        </div>
+        <div class="report-list" id="reportList"><div class="loading-state">جارٍ تحميل البلاغات…</div></div>
+      </section>
+      <section class="admin-panel" id="usersPanel" hidden>
+        <div class="panel-heading">
+          <div><h2>حسابات المستخدمين</h2><p>أوقف الحسابات المخالفة أو أعد تفعيلها.</p></div>
+          <button class="refresh-button" id="refreshUsers">تحديث ↻</button>
+        </div>
+        <label class="user-search"><span>⌕</span><input id="userSearch" type="search" placeholder="ابحث بالاسم أو البريد الإلكتروني" /></label>
+        <div class="user-list" id="userList"><div class="loading-state">جارٍ تحميل الحسابات…</div></div>
+      </section>
+      <div class="admin-toast" id="adminToast" role="status" aria-live="polite"></div>
+    </main>
+    <script src="/admin.js"></script>
+  </body>
+</html>
