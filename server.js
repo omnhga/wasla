@@ -116,7 +116,7 @@ async function validateVideoDuration(filePath) {
     const unknownDuration = new Error("تعذر التحقق من مدة الفيديو.");
     unknownDuration.statusCode = 415;
     throw unknownDuration;
-  }
+  }#L
   if (Math.max(...durations) > 30) {
     const tooLong = new Error("مدة الفيديو يجب ألا تتجاوز 30 ثانية.");
     tooLong.statusCode = 413;
