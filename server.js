@@ -515,4 +515,34 @@ app.patch("/api/admin/reports/:id", rejectCrossOrigin, authenticate, requireAdmi
     }
     if (action === "remove_post" && report.target_type !== "post") {
       await client.query("ROLLBACK");
-      response.status(400).json({ error: "لا يمكن إزالة منشور من بلاغ عن حساب." 
+      response.status(400).json({ error: "لا يمكن إزالة منشور من بلاغ عن حساب." });
+        
+        return;
+      }
+
+      if (action === "remove_post") {
+        await client.query("DELETE FROM posts WHERE id = $1", [report.target_id]);
+      } else if (action === "suspend_user") {
+        await client.query("UPDATE users SET status = 'suspended' WHERE id = $1", [report.target_id]);
+      }
+
+      await client.query(
+        "UPDATE reports SET status = 'reviewed', reviewed_at = NOW() WHERE id = $1",
+        [request.params.id]
+      );
+
+      await client.query("COMMIT");
+      return response.json({ ok: true });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      return next(error);
+    } finally {
+      client.release();
+    }
+  }
+);
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Wasla listening on port ${PORT}`);
+});
