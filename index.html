@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4f1" />
+    <title>وِصال — مجتمعك أقرب</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="وِصال، الصفحة الرئيسية">
+          <span class="brand-mark">و</span>
+          <span>وِصال</span>
+        </a>
+        <label class="search">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" placeholder="ابحث عن أصدقاء أو لحظات" aria-label="بحث" />
+          <kbd>⌘ K</kbd>
+        </label>
+        <div class="top-actions" id="authControls">
+          <button class="icon-button notification-button" aria-label="الإشعارات"><span>♧</span><i></i></button>
+          <button class="text-button" data-open-auth="login">دخول</button>
+          <button class="signup-button" data-open-auth="register">حساب جديد</button>
+        </div>
+        <div class="top-actions" id="userControls" hidden>
+          <a class="admin-shortcut" id="adminShortcut" href="/admin" hidden>لوحة الإدارة</a>
+          <span class="user-greeting" id="userGreeting"></span>
+          <button class="profile-button" id="profileButton" aria-label="تسجيل الخروج">
+            <span class="profile-avatar">و</span>
+          </button>
+          <button class="text-button" id="logoutButton">خروج</button>
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="sidebar">
+          <p class="side-label">القائمة</p>
+          <a class="side-link active" href="#"><span>⌂</span> الرئيسية</a>
+          <a class="side-link" href="#discover"><span>✳</span> اكتشف</a>
+          <a class="side-link" href="#messages"><span>▤</span> الرسائل <b>3</b></a>
+          <a class="side-link" href="#saved"><span>♧</span> المحفوظات</a>
+          <a class="side-link admin-nav" id="sidebarAdminLink" href="/admin" hidden><span>⚙</span> لوحة الإدارة</a>
+          <div class="sidebar-divider"></div>
+          <p class="side-label">مساحاتك</p>
+          <a class="side-link" href="#travel"><span class="space-dot amber"></span> عشاق السفر</a>
+          <a class="side-link" href="#photography"><span class="space-dot purple"></span> عدسة وفن</a>
+          <a class="side-link" href="#food"><span class="space-dot green"></span> مذاق البيت</a>
+          <button class="new-space"><span>＋</span> استكشف المساحات</button>
+          <div class="sidebar-note">
+            <span class="note-icon">✦</span>
+            <strong>مساحة للجميع</strong>
+            <p>شارك لحظاتك، وكن قريبًا ممن تحب.</p>
+            <a href="#about">تعرف على وِصال <span>←</span></a>
+          </div>
+        </aside>
+
+        <main class="feed">
+          <section class="welcome">
+            <div>
+              <span class="eyebrow" id="todayDate"></span>
+              <h1><span id="welcomeName">مرحبًا بك في وِصال</span> <span>✳</span></h1>
+              <p>لحظات جميلة بانتظارك اليوم.</p>
+            </div>
+            <button class="compose-shortcut" id="openComposer"><span>＋</span> شارك لحظة</button>
+          </section>
+
+          <section class="stories feature-strip" aria-label="مزايا وِصال">
+            <div class="feature-item"><span class="feature-icon image-feature">▧</span><span><strong>صورك بجودة أصلية</strong><small>من لحظتك إلى أصدقائك</small></span></div>
+            <div class="feature-item"><span class="feature-icon video-feature">▷</span><span><strong>فيديو حتى 30 ثانية</strong><small>مقاطع قصيرة، سريعة</small></span></div>
+            <div class="feature-item"><span class="feature-icon safety-feature">♢</span><span><strong>مجتمع آمن</strong><small>بلاغات يراجعها مسؤول</small></span></div>
+          </section>
+
+          <section class="composer-card" id="composer">
+            <div class="composer-top">
+              <span class="avatar avatar-fallback">و</span>
+              <button class="composer-prompt" id="composerPrompt">بماذا تفكر اليوم؟</button>
+            </div>
+            <div class="composer-bottom">
+              <button class="composer-tool" data-upload="image"><span class="tool-image">▧</span> صورة</button>
+              <button class="composer-tool" data-upload="video"><span class="tool-video">▷</span> فيديو قصير</button>
+              <button class="composer-submit" id="postButton">نشر <span>←</span></button>
+            </div>
+            <input id="mediaInput" type="file" accept="image/*,video/*" hidden />
+            <input id="captionInput" type="text" placeholder="اكتبي وصفًا للحظة..." aria-label="وصف المنشور" hidden />
+            <div class="selected-file" id="selectedFile" hidden></div>
+          </section>
+
+          <div class="feed-heading">
+            <h2>من أجلك</h2>
+            <button class="sort-button">الأحدث <span>⌄</span></button>
+          </div>
+          <section class="posts" id="posts" aria-live="polite"></section>
+          <div class="end-of-feed"><span>✳</span> أنت على اطلاع بكل جديد</div>
+        </main>
+
+        <aside class="rightbar">
+          <section class="side-card suggestions">
+            <div class="card-heading"><h3>إرشادات المجتمع</h3><span>وِصال للجميع</span></div>
+            <div class="guideline-item"><span>♡</span><div><strong>تفاعل باحترام</strong><small>اختلافنا لا يبرر الإساءة.</small></div></div>
+            <div class="guideline-item"><span>⚑</span><div><strong>أبلغ عن المحتوى المؤذي</strong><small>فريق الإشراف يراجع كل بلاغ.</small></div></div>
+            <div class="guideline-item"><span>♢</span><div><strong>حسابات موثوقة</strong><small>الحسابات المسيئة قد تُوقف.</small></div></div>
+          </section>
+          <section class="side-card trending">
+            <div class="card-heading"><h3>مواضيع وِصال</h3><span>أفكار للمشاركة</span></div>
+            <div class="topic-chip">🌿 يوميات</div>
+            <div class="topic-chip">📷 تصوير</div>
+            <div class="topic-chip">✈️ سفر</div>
+          </section>
+          <footer class="footer-links"><a href="#about">حول وِصال</a><a href="#privacy">الخصوصية</a><a href="#terms">الشروط</a><span>© ٢٠٢٦ وِصال</span></footer>
+        </aside>
+      </div>
+
+      <nav class="mobile-nav" aria-label="التنقل الرئيسي">
+        <a class="selected" href="#"><span>⌂</span><small>الرئيسية</small></a>
+        <a href="#discover"><span>✳</span><small>اكتشف</small></a>
+        <button id="mobileCompose" aria-label="إنشاء منشور">＋</button>
+        <a href="#messages"><span>▤</span><small>الرسائل</small></a>
+        <a href="#profile"><span>◉</span><small>حسابي</small></a>
