@@ -1,0 +1,51 @@
+.admin-page { min-height: 100vh; }
+.admin-topbar { position: static; }
+.back-link { color: #777e76; font-size: 11px; }
+.back-link span { margin-right: 5px; }
+.admin-layout { width: min(900px, calc(100% - 36px)); margin: 35px auto 70px; }
+.admin-welcome { min-height: 155px; padding: 27px 30px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #e8ebe6; border-radius: 16px; background: linear-gradient(115deg, #fff 20%, #edf5ef); }
+.admin-welcome h1 { margin: 7px 0 4px; font-size: 25px; }
+.admin-welcome p { margin: 0; color: #858a83; font-size: 11px; }
+.admin-shield { display: grid; place-items: center; width: 65px; height: 65px; border-radius: 20px; background: #e2efe7; color: #277b61; font-size: 35px; }
+.admin-tabs { display: flex; gap: 7px; margin: 24px 0 14px; padding: 5px; border: 1px solid #eeefeb; border-radius: 11px; background: white; }
+.admin-tabs button { padding: 10px 16px; border: 0; border-radius: 8px; background: transparent; color: #797e77; font-size: 11px; }
+.admin-tabs button.selected { background: #e9f2ed; color: #277b61; font-weight: 700; }
+.admin-tabs button span { display: inline-block; min-width: 20px; margin-right: 5px; padding: 2px 5px; border-radius: 10px; background: #fff; font-size: 9px; }
+.admin-panel { padding: 22px; border: 1px solid #eeefeb; border-radius: 13px; background: white; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 17px; }
+.panel-heading h2 { margin: 0; font-size: 15px; }
+.panel-heading p { margin: 5px 0 0; color: #91958e; font-size: 10px; }
+.refresh-button { padding: 8px 11px; border: 1px solid #e7eae4; border-radius: 8px; background: white; color: #68716a; font-size: 10px; }
+.loading-state, .empty-state { padding: 32px 10px; color: #92978f; text-align: center; font-size: 11px; }
+.report-card { padding: 15px 0; border-top: 1px solid #f0f1ee; }
+.report-card:first-child { border-top: 0; }
+.report-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #8d928b; font-size: 9px; }
+.report-target { margin: 8px 0 4px; font-size: 12px; font-weight: 700; }
+.report-description { margin: 5px 0 0; color: #777d75; font-size: 10px; line-height: 1.8; }
+.report-reason { padding: 3px 7px; border-radius: 9px; background: #fff1ed; color: #ad6456; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.report-actions button, .user-status-button { padding: 7px 10px; border: 1px solid #e6e9e3; border-radius: 7px; background: white; color: #647068; font-size: 9px; }
+.report-actions .danger, .user-status-button.suspend { border-color: #f0d7d1; color: #b75f4e; }
+.report-actions .approve, .user-status-button.activate { border-color: #d7e8dc; color: #32805c; }
+.user-search { height: 40px; margin-bottom: 12px; padding: 0 11px; display: flex; align-items: center; gap: 9px; border: 1px solid #e9ece6; border-radius: 9px; color: #949a92; }
+.user-search span { font-size: 21px; }
+.user-search input { flex: 1; border: 0; outline: 0; font-size: 11px; }
+.user-row { padding: 12px 0; display: flex; align-items: center; gap: 11px; border-top: 1px solid #f0f1ee; }
+.user-avatar { flex: 0 0 37px; width: 37px; height: 37px; display: grid; place-items: center; border-radius: 50%; background: #e9f2ed; color: #277b61; font-weight: 700; }
+.user-info { flex: 1; min-width: 0; }
+.user-info strong, .user-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-info strong { font-size: 10px; }.user-info small { margin-top: 4px; color: #999e97; font-size: 9px; }
+.user-state { padding: 4px 8px; border-radius: 9px; background: #e9f2ed; color: #32805c; font-size: 8px; }
+.user-state.suspended { background: #fff1ed; color: #b75f4e; }
+.user-state.admin { background: #f4f0e5; color: #94733b; }
+.admin-toast { position: fixed; right: 50%; bottom: 24px; padding: 10px 16px; border-radius: 9px; background: #242824; color: white; font-size: 10px; opacity: 0; pointer-events: none; transform: translate(50%, 10px); transition: .2s ease; }
+.admin-toast.visible { opacity: 1; transform: translate(50%, 0); }
+@media (max-width: 560px) {
+  .admin-layout { width: calc(100% - 22px); margin-top: 18px; }
+  .admin-welcome { min-height: 135px; padding: 20px; }.admin-welcome h1 { font-size: 21px; }
+  .admin-shield { width: 47px; height: 47px; border-radius: 14px; font-size: 27px; }
+  .admin-panel { padding: 15px 12px; }
+  .admin-tabs button { padding: 9px 10px; font-size: 10px; }
+  .user-state { display: none; }
+  .report-actions button { padding: 7px 8px; }
+}
