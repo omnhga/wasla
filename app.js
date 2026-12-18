@@ -1,0 +1,441 @@
+"use strict";
+
+const postsElement = document.querySelector("#posts");
+const authDialog = document.querySelector("#authDialog");
+const reportDialog = document.querySelector("#reportDialog");
+const mediaInput = document.querySelector("#mediaInput");
+const captionInput = document.querySelector("#captionInput");
+const selectedFile = document.querySelector("#selectedFile");
+const reactions = {
+  like: { emoji: "👍", label: "إعجاب", className: "" },
+  love: { emoji: "❤️", label: "أحببته", className: "selected-love" },
+  angry: { emoji: "😡", label: "غاضب", className: "selected-angry" },
+};
+
+let posts = [];
+let currentUser = null;
+let pendingFile = null;
+let mediaValidationPending = false;
+let reportTarget = null;
+let toastTimeout;
+
+async function api(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const response = await fetch(url, { ...options, headers, credentials: "same-origin" });
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "تعذر إكمال الطلب.");
+  return data;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
+}
+
+function numberText(value) {
+  return new Intl.NumberFormat("ar").format(Number(value) || 0);
+}
+
+function showToast(message) {
+  const toast = document.querySelector("#toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toast.classList.remove("visible"), 2800);
+}
+
+function initials(name) {
+  return escapeHtml((name || "و").trim().slice(0, 1));
+}
+
+function renderPost(post) {
+  const myReaction = post.my_reaction || null;
+  const reaction = myReaction ? reactions[myReaction] : null;
+  const totals = Number(post.likes) + Number(post.loves) + Number(post.angry);
+  const media = post.media_url
+    ? post.media_type === "video"
+      ? `<video class="post-media" controls playsinline preload="metadata" src="${escapeHtml(post.media_url)}"></video>`
+      : `<img class="post-media" src="${escapeHtml(post.media_url)}" alt="صورة شاركها ${escapeHtml(post.author_name)}" loading="lazy" />`
+    : "";
+  const caption = post.caption
+    ? `<p class="post-caption">${escapeHtml(post.caption).replace(/(#[\p{L}_]+)/gu, '<span class="tag">$1</span>')}</p>`
+    : "";
+  const comments = (post.comments || []).map((comment) =>
+    `<div class="comment-item"><strong>${escapeHtml(comment.name)}</strong>${escapeHtml(comment.text)}</div>`,
+  ).join("");
+  const isOpen = post.commentsOpen;
+
+  return `
+    <article class="post-card" id="post-${escapeHtml(post.id)}" data-post-id="${escapeHtml(post.id)}">
+      <header class="post-head">
+        <span class="post-avatar avatar-fallback">${initials(post.author_name)}</span>
+        <div class="post-author"><strong>${escapeHtml(post.author_name)}</strong><small>${escapeHtml(new Date(post.created_at).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" }))} <span>·</span> 🌐</small></div>
+        <button class="post-menu" type="button" data-action="report-user" aria-label="الإبلاغ عن الحساب">···</button>
+      </header>
+      ${caption}
+      ${media}
+      <div class="post-stats">
+        <span class="reaction-summary"><span class="reaction-bubbles"><i>❤️</i><i>👍</i></span>${numberText(totals)} تفاعل</span>
+        <span>${numberText(post.comment_count)} تعليق</span>
+      </div>
+      <div class="post-actions">
+        <div class="reaction-wrap">
+          <div class="reaction-picker" aria-label="اختر تفاعلك">
+            ${Object.entries(reactions).map(([key, item]) =>
+              `<button type="button" data-reaction="${key}" aria-label="${item.label}">${item.emoji}</button>`,
+            ).join("")}
+          </div>
+          <button class="action-button ${reaction ? reaction.className : ""}" type="button" data-action="react">
+            <span class="action-icon">${reaction ? reaction.emoji : "♡"}</span><span>${reaction ? reaction.label : "تفاعل"}</span>
+          </button>
+          <button class="reaction-menu-toggle" type="button" data-action="toggle-reactions" aria-label="اختيار نوع التفاعل" aria-expanded="false">⌄</button>
+        </div>
+        <button class="action-button" type="button" data-action="comments"><span class="action-icon">▱</span><span>تعليق</span></button>
+        <button class="action-button" type="button" data-action="share"><span class="action-icon">↗</span><span>مشاركة</span></button>
+        <button class="action-button report-action" type="button" data-action="report"><span class="action-icon">⚑</span><span>إبلاغ</span></button>
+      </div>
+      ${isOpen ? `
+        <section class="comments">
+          <div class="comment-list">${comments}</div>
+          <form class="comment-form">
+            <input name="comment" type="text" placeholder="اكتبي تعليقًا..." aria-label="اكتبي تعليقًا" required maxlength="500" />
+            <button type="submit">إرسال</button>
+          </form>
+        </section>` : ""}
+    </article>`;
+}
+
+function renderPosts() {
+  if (!posts.length) {
+    postsElement.innerHTML = `<div class="empty-feed"><strong>الموجز يبدأ منك ✳</strong>سجّل الدخول وشارك أول صورة أو فيديو قصير في وِصال.</div>`;
+    return;
+  }
+  postsElement.innerHTML = posts.map(renderPost).join("");
+}
+
+function updateAuthControls() {
+  const signedIn = Boolean(currentUser);
+  document.querySelector("#authControls").hidden = signedIn;
+  document.querySelector("#userControls").hidden = !signedIn;
+  document.querySelector("#userGreeting").textContent = currentUser?.name || "";
+  document.querySelector("#welcomeName").textContent = currentUser ? `أهلًا، ${currentUser.name}` : "مرحبًا بك في وِصال";
+  document.querySelector("#profileButton .profile-avatar").textContent = currentUser?.name?.trim().slice(0, 1) || "و";
+  document.querySelector("#adminShortcut").hidden = currentUser?.role !== "admin";
+  document.querySelector("#sidebarAdminLink").hidden = currentUser?.role !== "admin";
+}
+
+async function refreshPosts() {
+  const data = await api("/api/posts");
+  const openIds = new Set(posts.filter((post) => post.commentsOpen).map((post) => post.id));
+  posts = data.posts.map((post) => ({ ...post, commentsOpen: openIds.has(post.id) }));
+  renderPosts();
+}
+
+async function refreshUser() {
+  try {
+    currentUser = (await api("/api/auth/me")).user;
+  } catch (error) {
+    if (error.message !== "سجّل الدخول للمتابعة." && !error.message.includes("الجلسة غير صالحة")) showToast(error.message);
+    currentUser = null;
+  }
+  updateAuthControls();
+}
+
+function openComposer() {
+  if (!currentUser) {
+    openAuth("login");
+    return;
+  }
+  captionInput.hidden = false;
+  captionInput.focus();
+  document.querySelector("#composer").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function openAuth(mode) {
+  setAuthMode(mode);
+  document.querySelector("#authError").hidden = true;
+  authDialog.showModal();
+}
+
+function setAuthMode(mode) {
+  const registering = mode === "register";
+  document.querySelector("#loginForm").hidden = registering;
+  document.querySelector("#registerForm").hidden = !registering;
+  document.querySelector("#authTitle").textContent = registering ? "انضمي إلى وِصال" : "مرحبًا بعودتك";
+  document.querySelector("#authSubtitle").textContent = registering ? "أنشئي حسابًا وشاركي لحظاتك." : "سجّلي الدخول لتشاركي لحظاتك.";
+  document.querySelectorAll("[data-auth-tab]").forEach((tab) => tab.classList.toggle("selected", tab.dataset.authTab === mode));
+}
+
+document.querySelector("#openComposer").addEventListener("click", openComposer);
+document.querySelector("#composerPrompt").addEventListener("click", openComposer);
+document.querySelector("#mobileCompose").addEventListener("click", openComposer);
+document.querySelectorAll("[data-open-auth]").forEach((button) => button.addEventListener("click", () => openAuth(button.dataset.openAuth)));
+document.querySelectorAll("[data-auth-tab]").forEach((button) => button.addEventListener("click", () => setAuthMode(button.dataset.authTab)));
+document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
+
+for (const [formId, route] of [["loginForm", "/api/auth/login"], ["registerForm", "/api/auth/register"]]) {
+  document.querySelector(`#${formId}`).addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const payload = route.endsWith("register")
+      ? { name: values.name, email: values.email, password: values.password }
+      : { email: values.email, password: values.password };
+    try {
+      currentUser = (await api(route, { method: "POST", body: JSON.stringify(payload) })).user;
+      form.reset();
+      authDialog.close();
+      updateAuthControls();
+      await refreshPosts();
+      showToast("أهلًا بك في وِصال");
+    } catch (error) {
+      const errorElement = document.querySelector("#authError");
+      errorElement.textContent = error.message;
+      errorElement.hidden = false;
+    }
+  });
+}
+
+document.querySelector("#logoutButton").addEventListener("click", async () => {
+  try {
+    await api("/api/auth/logout", { method: "POST" });
+    currentUser = null;
+    updateAuthControls();
+    await refreshPosts();
+    showToast("تم تسجيل الخروج.");
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+document.querySelector("#profileButton").addEventListener("click", () => document.querySelector("#logoutButton").click());
+
+document.querySelectorAll("[data-upload]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (!currentUser) {
+      openAuth("login");
+      return;
+    }
+    captionInput.hidden = false;
+    mediaInput.accept = button.dataset.upload === "video" ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp,image/gif";
+    mediaInput.click();
+  });
+});
+
+async function getVideoDuration(file) {
+  const video = document.createElement("video");
+  const objectUrl = URL.createObjectURL(file);
+  video.preload = "metadata";
+  video.src = objectUrl;
+  try {
+    const duration = await new Promise((resolve, reject) => {
+      video.addEventListener("loadedmetadata", () => resolve(video.duration), { once: true });
+      video.addEventListener("error", () => reject(new Error("تعذر قراءة مدة هذا الفيديو.")), { once: true });
+    });
+    if (!Number.isFinite(duration)) throw new Error("تعذر قراءة مدة هذا الفيديو.");
+    if (duration > 30) throw new Error("مدة الفيديو يجب ألا تتجاوز 30 ثانية.");
+    return duration;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+    video.removeAttribute("src");
+    video.load();
+  }
+}
+
+mediaInput.addEventListener("change", async () => {
+  const file = mediaInput.files?.[0];
+  if (!file) return;
+  const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"];
+  if (!allowed.includes(file.type) || file.size > 150 * 1024 * 1024) {
+    pendingFile = null;
+    selectedFile.hidden = true;
+    showToast("نوع الملف غير مدعوم أو يتجاوز 150 ميغابايت.");
+    mediaInput.value = "";
+    return;
+  }
+  pendingFile = null;
+  captionInput.hidden = false;
+  mediaValidationPending = file.type.startsWith("video/");
+  document.querySelector("#postButton").disabled = mediaValidationPending;
+  selectedFile.hidden = false;
+  selectedFile.textContent = mediaValidationPending ? "جارٍ التحقق من مدة الفيديو…" : `صورة جاهزة للنشر: ${file.name}`;
+  try {
+    const duration = mediaValidationPending ? await getVideoDuration(file) : null;
+    pendingFile = file;
+    selectedFile.textContent = `${mediaValidationPending ? `فيديو (${duration.toFixed(1)} ثانية)` : "صورة"} جاهز للنشر: ${file.name}`;
+  } catch (error) {
+    mediaInput.value = "";
+    selectedFile.hidden = true;
+    showToast(error.message);
+  } finally {
+    mediaValidationPending = false;
+    document.querySelector("#postButton").disabled = false;
+  }
+});
+
+document.querySelector("#postButton").addEventListener("click", async () => {
+  if (!currentUser) {
+    openAuth("login");
+    return;
+  }
+  if (mediaValidationPending) {
+    showToast("انتظري حتى ينتهي التحقق من الفيديو.");
+    return;
+  }
+  const caption = captionInput.value.trim();
+  if (!pendingFile && !caption) {
+    openComposer();
+    return;
+  }
+  const formData = new FormData();
+  formData.append("caption", caption);
+  if (pendingFile) formData.append("media", pendingFile);
+  const button = document.querySelector("#postButton");
+  button.disabled = true;
+  button.textContent = "جارٍ النشر…";
+  try {
+    await api("/api/posts", { method: "POST", body: formData });
+    captionInput.value = "";
+    captionInput.hidden = true;
+    pendingFile = null;
+    mediaInput.value = "";
+    mediaInput.accept = "image/*,video/*";
+    selectedFile.hidden = true;
+    await refreshPosts();
+    document.querySelector(".feed-heading").scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast("تم نشر لحظتك.");
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'نشر <span>←</span>';
+  }
+});
+
+postsElement.addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const card = button.closest("[data-post-id]");
+  const post = posts.find((item) => item.id === card?.dataset.postId);
+  if (!post) return;
+
+  if (button.dataset.reaction || button.dataset.action === "react") {
+    if (!currentUser) return openAuth("login");
+    const chosen = button.dataset.reaction || (post.my_reaction ? null : "like");
+    try {
+      await api(`/api/posts/${encodeURIComponent(post.id)}/reaction`, {
+        method: "PUT",
+        body: JSON.stringify({ kind: chosen }),
+      });
+      await refreshPosts();
+      showToast(chosen ? `تم تسجيل تفاعلك: ${reactions[chosen].label}.` : "تم إلغاء التفاعل.");
+    } catch (error) {
+      showToast(error.message);
+    }
+  } else if (button.dataset.action === "toggle-reactions") {
+    const wrap = button.closest(".reaction-wrap");
+    const isOpen = wrap.classList.toggle("open");
+    button.setAttribute("aria-expanded", String(isOpen));
+  } else if (button.dataset.action === "comments") {
+    if (!currentUser) return openAuth("login");
+    post.commentsOpen = !post.commentsOpen;
+    renderPosts();
+    if (post.commentsOpen) postsElement.querySelector(`[data-post-id="${CSS.escape(post.id)}"] .comment-form input`)?.focus();
+  } else if (button.dataset.action === "share") {
+    const url = `${window.location.origin}/#post-${post.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "من وِصال", url });
+      else {
+        await navigator.clipboard.writeText(url);
+        showToast("تم نسخ رابط المنشور.");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") showToast("تعذرت مشاركة الرابط.");
+    }
+  } else if (button.dataset.action === "report" || button.dataset.action === "report-user") {
+    if (!currentUser) return openAuth("login");
+    const reportUser = button.dataset.action === "report-user";
+    reportTarget = { targetType: reportUser ? "user" : "post", targetId: reportUser ? post.user_id : post.id };
+    document.querySelector("#reportDialog h2").textContent = reportUser ? "الإبلاغ عن حساب" : "الإبلاغ عن منشور";
+    document.querySelector("#reportError").hidden = true;
+    reportDialog.showModal();
+  }
+});
+
+postsElement.addEventListener("submit", async (event) => {
+  if (!event.target.matches(".comment-form")) return;
+  event.preventDefault();
+  const card = event.target.closest("[data-post-id]");
+  const post = posts.find((item) => item.id === card.dataset.postId);
+  const body = event.target.elements.comment.value.trim();
+  if (!post || !body) return;
+  try {
+    await api(`/api/posts/${encodeURIComponent(post.id)}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+    post.commentsOpen = true;
+    await refreshPosts();
+    postsElement.querySelector(`[data-post-id="${CSS.escape(post.id)}"] .comment-form input`)?.focus();
+    showToast("تم نشر تعليقك.");
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".reaction-wrap")) return;
+  document.querySelectorAll(".reaction-wrap.open").forEach((wrap) => {
+    wrap.classList.remove("open");
+    wrap.querySelector(".reaction-menu-toggle")?.setAttribute("aria-expanded", "false");
+  });
+});
+
+document.querySelector("#reportForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form));
+  try {
+    await api("/api/reports", {
+      method: "POST",
+      body: JSON.stringify({ ...reportTarget, reason: values.reason, details: values.details }),
+    });
+    reportDialog.close();
+    form.reset();
+    showToast("وصل بلاغك لفريق الإشراف.");
+  } catch (error) {
+    const errorElement = document.querySelector("#reportError");
+    errorElement.textContent = error.message;
+    errorElement.hidden = false;
+  }
+});
+
+document.querySelector(".search input").addEventListener("input", (event) => {
+  const query = event.target.value.trim().toLocaleLowerCase("ar");
+  document.querySelectorAll(".post-card").forEach((card) => {
+    card.hidden = query !== "" && !card.textContent.toLocaleLowerCase("ar").includes(query);
+  });
+});
+
+document.querySelectorAll(".follow-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    const following = button.classList.toggle("following");
+    button.textContent = following ? "✓" : "＋";
+  });
+});
+
+document.querySelector("#todayDate").textContent = new Intl.DateTimeFormat("ar", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+}).format(new Date());
+
+(async function initialize() {
+  await refreshUser();
+  try {
+    await refreshPosts();
+  } catch (error) {
+    postsElement.innerHTML = `<div class="empty-feed"><strong>تعذر تحميل الموجز</strong>${escapeHtml(error.message)}<br />تحققي من تشغيل الخادم واتصال قاعدة البيانات.</div>`;
+  }
+})();
