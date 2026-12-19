@@ -564,6 +564,127 @@ app.patch("/api/admin/reports/:id", rejectCrossOrigin, authenticate, requireAdmi
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+app.get("/api/ads", attachOptionalUser, async (_request, response, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT a.id, a.owner_id, a.title, a.description, a.category, a.phone, a.link_url,
+              a.media_url, a.media_type, a.views_count, a.clicks_count, a.created_at,
+              u.display_name AS owner_name
+       FROM ads a JOIN users u ON u.id = a.owner_id
+       WHERE a.status = 'approved'
+         AND a.starts_at <= NOW()
+         AND a.expires_at > NOW()
+         AND u.status = 'active'
+       ORDER BY a.created_at DESC LIMIT 30`,
+    );
+    response.json({ ads: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/ads", rejectCrossOrigin, authenticate, mediaUpload.single("media"), async (request, response, next) => {
+  try {
+    const title = typeof request.body?.title === "string" ? request.body.title.trim() : "";
+    const description = typeof request.body?.description === "string" ? request.body.description.trim() : "";
+    const category = typeof request.body?.category === "string" ? request.body.category.trim() : "";
+    const phone = typeof request.body?.phone === "string" ? request.body.phone.trim() : "";
+    const rawLink = typeof request.body?.link_url === "string" ? request.body.link_url.trim() : "";
+    const linkUrl = rawLink || null;
+    const categories = ["مطاعم", "عقارات", "سيارات", "تسوق", "خدمات", "وظائف", "تعليم", "عروض", "أخرى"];
+    if (title.length < 3 || title.length > 120 || description.length > 2000 ||
+        !categories.includes(category) || phone.length > 30 ||
+        (linkUrl && !/^https?:\/\//i.test(linkUrl))) {
+      removeUploadedFile(request.file);
+      return response.status(400).json({ error: "راجع عنوان الإعلان وصنفه ورابط الموقع." });
+    }
+    const mediaUrl = request.file ? `/uploads/${request.file.filename}` : null;
+    const mediaType = request.file
+      ? (request.file.mimetype.startsWith("video/") ? "video" : "image")
+      : null;
+    if (mediaType === "video") await validateVideoDuration(request.file.path);
+    const result = await pool.query(
+      `INSERT INTO ads (owner_id, title, description, category, phone, link_url, media_url, media_type)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, title, description, category, phone, link_url, media_url, media_type, status, expires_at, created_at`,
+      [request.user.id, title, description, category, phone, linkUrl, mediaUrl, mediaType],
+    );
+    response.status(201).json({ ad: result.rows[0], message: "تم إرسال الإعلان للمراجعة." });
+  } catch (error) {
+    removeUploadedFile(request.file);
+    next(error);
+  }
+});
+
+app.get("/api/ads/mine", authenticate, async (request, response, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, title, description, category, phone, link_url, media_url, media_type,
+              status, starts_at, expires_at, views_count, clicks_count, created_at
+       FROM ads WHERE owner_id = $1 ORDER BY created_at DESC`,
+      [request.user.id],
+    );
+    response.json({ ads: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/ads/:id/view", async (request, response, next) => {
+  try {
+    await pool.query("UPDATE ads SET views_count = views_count + 1 WHERE id = $1 AND status = 'approved'", [request.params.id]);
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/ads/:id/click", rejectCrossOrigin, async (request, response, next) => {
+  try {
+    await pool.query("UPDATE ads SET clicks_count = clicks_count + 1 WHERE id = $1 AND status = 'approved'", [request.params.id]);
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/admin/ads", authenticate, requireAdmin, async (request, response, next) => {
+  try {
+    const status = request.query.status || "pending";
+    const result = await pool.query(
+      `SELECT a.*, u.display_name AS owner_name
+       FROM ads a JOIN users u ON u.id = a.owner_id
+       WHERE ($1 = 'all' OR a.status = $1)
+       ORDER BY a.created_at DESC`,
+      [status],
+    );
+    response.json({ ads: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.patch("/api/admin/ads/:id", rejectCrossOrigin, authenticate, requireAdmin, async (request, response, next) => {
+  try {
+    const action = request.body?.action;
+    if (!["approve", "reject", "expire"].includes(action)) {
+      return response.status(400).json({ error: "الإجراء غير صالح." });
+    }
+    const status = action === "approve" ? "approved" : action === "reject" ? "rejected" : "expired";
+    const result = await pool.query(
+      `UPDATE ads SET status = $1, reviewed_by = $2, reviewed_at = NOW(),
+              starts_at = CASE WHEN $1 = 'approved' THEN NOW() ELSE starts_at END
+       WHERE id = $3
+       RETURNING id, status`,
+      [status, request.user.id, request.params.id],
+    );
+    if (!result.rowCount) return response.status(404).json({ error: "الإعلان غير موجود." });
+    response.json({ ad: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/friends/suggestions", authenticate, async (request, response, next) => {
   try {
     const result = await pool.query(
