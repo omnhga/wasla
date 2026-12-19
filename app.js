@@ -432,6 +432,117 @@ document.querySelector("#todayDate").textContent = new Intl.DateTimeFormat("ar",
   year: "numeric",
 }).format(new Date());
 
+let commercialAds = [];
+
+async function refreshAds() {
+  try {
+    const data = await api("/api/ads");
+    commercialAds = data.ads;
+    renderAds(commercialAds);
+  } catch (error) {
+    document.querySelector("#adsGrid").innerHTML = `<div class="empty-feed">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+function renderAds(ads) {
+  const grid = document.querySelector("#adsGrid");
+  if (!ads.length) {
+    grid.innerHTML = `<div class="empty-feed">لا توجد إعلانات تجارية نشطة حاليًا.</div>`;
+    return;
+  }
+  grid.innerHTML = ads.map((ad) => {
+    const media = ad.media_url
+      ? ad.media_type === "video"
+        ? `<video class="ad-media" controls playsinline preload="metadata" src="${escapeHtml(ad.media_url)}"></video>`
+        : `<img class="ad-media" src="${escapeHtml(ad.media_url)}" alt="${escapeHtml(ad.title)}" loading="lazy" />`
+      : "";
+    return `
+      <article class="ad-card" data-ad-id="${escapeHtml(ad.id)}" data-ad-category="${escapeHtml(ad.category)}">
+        ${media}
+        <div class="ad-card-body">
+          <span class="ad-badge">إعلان تجاري · ${escapeHtml(ad.category)}</span>
+          <h3>${escapeHtml(ad.title)}</h3>
+          ${ad.description ? `<p>${escapeHtml(ad.description)}</p>` : ""}
+          <div class="ad-meta">
+            ${ad.phone ? `<a href="tel:${escapeHtml(ad.phone)}" data-ad-action="phone">اتصال واتساب</a>` : ""}
+            ${ad.link_url ? `<a href="${escapeHtml(ad.link_url)}" target="_blank" rel="noopener noreferrer" data-ad-action="link">زيارة الموقع</a>` : ""}
+            <button type="button" data-ad-action="share">مشاركة</button>
+          </div>
+        </div>
+      </article>`;
+  }).join("");
+  ads.forEach((ad) => {
+    fetch(`/api/ads/${encodeURIComponent(ad.id)}/view`, { method: "POST", credentials: "same-origin" }).catch(() => {});
+  });
+}
+
+document.querySelector("#openAdDialog").addEventListener("click", () => {
+  if (!currentUser) return openAuth("login");
+  document.querySelector("#adError").hidden = true;
+  document.querySelector("#adDialog").showModal();
+});
+
+document.querySelector("#createAdHeader").addEventListener("click", () => {
+  document.querySelector("#openAdDialog").click();
+});
+
+document.querySelector("#adForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const formData = new FormData(form);
+  const submitButton = form.querySelector("button[type='submit']");
+  submitButton.disabled = true;
+  try {
+    const result = await api("/api/ads", { method: "POST", body: formData });
+    document.querySelector("#adDialog").close();
+    form.reset();
+    showToast(result.message);
+  } catch (error) {
+    const errorElement = document.querySelector("#adError");
+    errorElement.textContent = error.message;
+    errorElement.hidden = false;
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+document.querySelectorAll("[data-ad-category]").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll("[data-ad-category]").forEach((item) => item.classList.remove("selected"));
+    button.classList.add("selected");
+    const category = button.dataset.adCategory;
+    renderAds(category === "الكل" ? commercialAds : commercialAds.filter((ad) => ad.category === category));
+  });
+});
+
+document.querySelector("#adsGrid").addEventListener("click", async (event) => {
+  const action = event.target.closest("[data-ad-action]");
+  const card = event.target.closest("[data-ad-id]");
+  if (!action || !card) return;
+  const ad = commercialAds.find((item) => item.id === card.dataset.adId);
+  if (!ad) return;
+  if (action.dataset.adAction === "link") {
+    fetch(`/api/ads/${encodeURIComponent(ad.id)}/click`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+    }).catch(() => {});
+  }
+  if (action.dataset.adAction === "share") {
+    event.preventDefault();
+    const url = `${window.location.origin}/#ad-${ad.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: ad.title, text: ad.description, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        showToast("تم نسخ رابط الإعلان.");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") showToast("تعذر مشاركة الإعلان.");
+    }
+  }
+});
+
 let activeConversationId = null;
 let storyMediaValidationPending = false;
 
@@ -589,6 +700,7 @@ document.querySelector("#mobileMessagesLink").addEventListener("click", (event) 
   await refreshUser();
   await refreshFriendSuggestions();
   await refreshStories();
+  await refreshAds();
   try {
     await refreshPosts();
   } catch (error) {

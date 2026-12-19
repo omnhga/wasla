@@ -93,3 +93,26 @@ CREATE TABLE IF NOT EXISTS stories (
   expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '24 hours'
 );
 CREATE INDEX IF NOT EXISTS stories_active_idx ON stories(expires_at DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ads (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title VARCHAR(120) NOT NULL,
+  description VARCHAR(2000) NOT NULL DEFAULT '',
+  category VARCHAR(30) NOT NULL,
+  phone VARCHAR(30) NOT NULL DEFAULT '',
+  link_url TEXT,
+  media_url TEXT,
+  media_type VARCHAR(5) CHECK (media_type IN ('image', 'video')),
+  status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
+  starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 days',
+  views_count INTEGER NOT NULL DEFAULT 0,
+  clicks_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  CHECK (link_url IS NULL OR link_url ~ '^https?://')
+);
+CREATE INDEX IF NOT EXISTS ads_active_idx ON ads(status, starts_at, expires_at DESC);
+CREATE INDEX IF NOT EXISTS ads_owner_idx ON ads(owner_id, created_at DESC);
