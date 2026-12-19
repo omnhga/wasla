@@ -525,3 +525,19 @@ a {
   opacity: 1;
   transform: translateY(0);
 }
+
+.post-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.post-media {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(70vh, 640px);
+  margin-block: 10px;
+  border-radius: 12px;
+  background: var(--bg);
+  object-fit: contain;
+}
