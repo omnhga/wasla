@@ -216,4 +216,128 @@ video.post-media { background: #19201d; }
   .composer-bottom { gap: 13px; }
   .post-card { margin-right: -12px; margin-left: -12px; border-right: 0; border-left: 0; border-radius: 0; }
   .post-media { max-height: 420px; }
+  
+}:root {
+  --wasla-green: #1f7a4c;
+  --wasla-green-dark: #155937;
+  --wasla-bg: #f0f2f5;
+  --wasla-card: #ffffff;
+  --wasla-text: #1c1e21;
+  --wasla-muted: #65676b;
+  --wasla-border: #e4e6eb;
 }
+
+body {
+  margin: 0;
+  background: var(--wasla-bg);
+  color: var(--wasla-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  padding-bottom: 76px;
+}
+
+/* شريط القصص الأفقي */
+.wasla-stories {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  background: var(--wasla-card);
+  border-bottom: 1px solid var(--wasla-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wasla-stories::-webkit-scrollbar {
+  display: none;
+}
+
+.story-card {
+  position: relative;
+  flex: 0 0 108px;
+  height: 175px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--wasla-green) 0%, #0f3d26 100%);
+  display: flex;
+  align-items: flex-end;
+  padding: 10px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.story-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-avatar {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--wasla-card);
+  color: var(--wasla-green-dark);
+  border: 3px solid var(--wasla-green);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.story-label {
+  position: relative;
+  z-index: 2;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.story-add {
+  background: var(--wasla-card);
+  border: 1px solid var(--wasla-border);
+  color: var(--wasla-text);
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.story-add-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--wasla-green);
+  color: #fff;
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+}
+
+/* كروت المنشورات */
+.post-card,
+.composer-card {
+  background: var(--wasla-card);
+  margin: 10px 0;
+  padding: 14px;
+  border-top: 1px solid var(--wasla-border);
+  border-bottom: 1px solid var(--wasla-border);
+}
+
+/* شريط سفلي ثابت للموبايل */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  height: 58px;
+  background: var(--wasla-card);
+  border-top: 1px solid var(--wasla-border);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  z-index: 50;
+}
+
