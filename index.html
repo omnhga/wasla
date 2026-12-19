@@ -133,4 +133,69 @@
         <button id="mobileCompose" aria-label="إنشاء منشور">＋</button>
         <a href="#messages"><span>▤</span><small>الرسائل</small></a>
         <a href="#profile"><span>◉</span><small>حسابي</small></a>
-<script src="/app.js" defer></script>
+      </nav>
+    </div>
+
+    <dialog class="app-dialog" id="authDialog" aria-labelledby="authTitle">
+      <div class="dialog-heading">
+        <div>
+          <h2 id="authTitle">مرحبًا بك في وِصال</h2>
+          <p id="authSubtitle">سجّلي الدخول لتشاركي لحظاتك.</p>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="إغلاق">×</button>
+      </div>
+      <div class="dialog-tabs">
+        <button class="selected" type="button" data-auth-tab="login">دخول</button>
+        <button type="button" data-auth-tab="register">حساب جديد</button>
+      </div>
+      <p class="dialog-error" id="authError" role="alert" hidden></p>
+      <form class="dialog-form" id="loginForm">
+        <label>البريد الإلكتروني
+          <input type="email" name="email" autocomplete="email" required />
+        </label>
+        <label>كلمة المرور
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button class="dialog-submit" type="submit">دخول</button>
+      </form>
+      <form class="dialog-form" id="registerForm" hidden>
+        <label>الاسم
+          <input type="text" name="name" autocomplete="name" minlength="2" maxlength="80" required />
+        </label>
+        <label>البريد الإلكتروني
+          <input type="email" name="email" autocomplete="email" maxlength="254" required />
+        </label>
+        <label>كلمة المرور (12 حرفًا على الأقل)
+          <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="200" required />
+        </label>
+        <button class="dialog-submit" type="submit">إنشاء حساب</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="reportDialog" aria-labelledby="reportTitle">
+      <div class="dialog-heading">
+        <h2 id="reportTitle">الإبلاغ عن محتوى</h2>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="إغلاق">×</button>
+      </div>
+      <p class="dialog-error" id="reportError" role="alert" hidden></p>
+      <form class="dialog-form" id="reportForm">
+        <label>سبب البلاغ
+          <select name="reason" required>
+            <option value="spam">محتوى مزعج</option>
+            <option value="harassment">إساءة أو مضايقة</option>
+            <option value="violence">عنف</option>
+            <option value="inappropriate">محتوى غير مناسب</option>
+            <option value="other">سبب آخر</option>
+          </select>
+        </label>
+        <label>تفاصيل إضافية (اختياري)
+          <textarea name="details" maxlength="500" rows="4"></textarea>
+        </label>
+        <button class="dialog-submit" type="submit">إرسال البلاغ</button>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
