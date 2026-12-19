@@ -562,6 +562,171 @@ app.patch("/api/admin/reports/:id", rejectCrossOrigin, authenticate, requireAdmi
   }
 );
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+app.get("/api/friends/suggestions", authenticate, async (request, response, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.display_name
+       FROM users u
+       WHERE u.id <> $1 AND u.status = 'active'
+         AND NOT EXISTS (
+           SELECT 1 FROM friendships f
+           WHERE (f.requester_id = $1 AND f.addressee_id = u.id)
+              OR (f.requester_id = u.id AND f.addressee_id = $1)
+         )
+       ORDER BY u.created_at DESC LIMIT 10`,
+      [request.user.id],
+    );
+    response.json({ users: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/friends/:id", rejectCrossOrigin, authenticate, async (request, response, next) => {
+  try {
+    if (!uuidPattern.test(request.params.id)) return response.status(400).json({ error: "المستخدم غير صالح." });
+    if (request.params.id === request.user.id) return response.status(400).json({ error: "لا يمكنك إضافة نفسك." });
+    const reverse = await pool.query(
+      "SELECT status FROM friendships WHERE requester_id = $1 AND addressee_id = $2",
+      [request.params.id, request.user.id],
+    );
+    if (reverse.rows[0]?.status === "accepted") return response.json({ friendship: "accepted" });
+    if (reverse.rowCount) {
+      await pool.query(
+        "UPDATE friendships SET status = 'accepted' WHERE requester_id = $1 AND addressee_id = $2",
+        [request.params.id, request.user.id],
+      );
+      return response.json({ friendship: "accepted" });
+    }
+    await pool.query(
+      `INSERT INTO friendships (requester_id, addressee_id, status)
+       VALUES ($1, $2, 'pending')
+       ON CONFLICT (requester_id, addressee_id) DO NOTHING`,
+      [request.user.id, request.params.id],
+    );
+    response.status(201).json({ friendship: "pending" });
+  } catch (error) {
+    if (error.code === "23503") return response.status(404).json({ error: "المستخدم غير موجود." });
+    next(error);
+  }
+});
+
+app.delete("/api/friends/:id", rejectCrossOrigin, authenticate, async (request, response, next) => {
+  await pool.query(
+    `DELETE FROM friendships
+     WHERE (requester_id = $1 AND addressee_id = $2)
+        OR (requester_id = $2 AND addressee_id = $1)`,
+    [request.user.id, request.params.id],
+  );
+  response.status(204).end();
+});
+
+app.get("/api/conversations", authenticate, async (request, response, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.display_name,
+              m.body AS last_message, m.created_at AS last_message_at
+       FROM users u
+       JOIN friendships f ON
+         ((f.requester_id = $1 AND f.addressee_id = u.id)
+          OR (f.requester_id = u.id AND f.addressee_id = $1))
+         AND f.status = 'accepted'
+       LEFT JOIN LATERAL (
+         SELECT body, created_at
+         FROM messages
+         WHERE (sender_id = $1 AND receiver_id = u.id)
+            OR (sender_id = u.id AND receiver_id = $1)
+         ORDER BY created_at DESC LIMIT 1
+       ) m ON TRUE
+       WHERE u.id <> $1 AND u.status = 'active'
+       ORDER BY m.created_at DESC NULLS LAST, u.display_name ASC`,
+      [request.user.id],
+    );
+    response.json({ conversations: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/messages/:id", authenticate, async (request, response, next) => {
+  try {
+    if (!uuidPattern.test(request.params.id)) return response.status(400).json({ error: "المستخدم غير صالح." });
+    const result = await pool.query(
+      `SELECT id, sender_id, receiver_id, body, created_at
+       FROM messages
+       WHERE (sender_id = $1 AND receiver_id = $2)
+          OR (sender_id = $2 AND receiver_id = $1)
+       ORDER BY created_at ASC LIMIT 100`,
+      [request.user.id, request.params.id],
+    );
+    await pool.query(
+      "UPDATE messages SET read_at = NOW() WHERE sender_id = $1 AND receiver_id = $2 AND read_at IS NULL",
+      [request.params.id, request.user.id],
+    );
+    response.json({ messages: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/messages/:id", rejectCrossOrigin, authenticate, async (request, response, next) => {
+  try {
+    if (!uuidPattern.test(request.params.id)) return response.status(400).json({ error: "المستخدم غير صالح." });
+    const body = typeof request.body?.body === "string" ? request.body.body.trim() : "";
+    if (!body || body.length > 2000) return response.status(400).json({ error: "نص الرسالة مطلوب وبحد أقصى 2000 حرف." });
+    const friendship = await pool.query(
+      `SELECT 1 FROM friendships
+       WHERE status = 'accepted'
+         AND ((requester_id = $1 AND addressee_id = $2)
+           OR (requester_id = $2 AND addressee_id = $1))`,
+      [request.user.id, request.params.id],
+    );
+    if (!friendship.rowCount) return response.status(403).json({ error: "الرسائل متاحة للأصدقاء المقبولين فقط." });
+    const result = await pool.query(
+      "INSERT INTO messages (sender_id, receiver_id, body) VALUES ($1, $2, $3) RETURNING id, sender_id, receiver_id, body, created_at",
+      [request.user.id, request.params.id, body],
+    );
+    response.status(201).json({ message: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/stories", attachOptionalUser, async (_request, response, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.user_id, s.media_url, s.media_type, s.created_at, s.expires_at,
+              u.display_name AS author_name
+       FROM stories s JOIN users u ON u.id = s.user_id
+       WHERE s.expires_at > NOW() AND u.status = 'active'
+       ORDER BY s.created_at DESC LIMIT 30`,
+    );
+    response.json({ stories: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/stories", rejectCrossOrigin, authenticate, mediaUpload.single("media"), async (request, response, next) => {
+  try {
+    if (!request.file) return response.status(400).json({ error: "ارفع صورة أو فيديو للحظة." });
+    const mediaType = request.file.mimetype.startsWith("video/") ? "video" : "image";
+    if (mediaType === "video") await validateVideoDuration(request.file.path);
+    const result = await pool.query(
+      `INSERT INTO stories (user_id, media_url, media_type)
+       VALUES ($1, $2, $3)
+       RETURNING id, user_id, media_url, media_type, created_at, expires_at`,
+      [request.user.id, `/uploads/${request.file.filename}`, mediaType],
+    );
+    response.status(201).json({ story: result.rows[0] });
+  } catch (error) {
+    removeUploadedFile(request.file);
+    next(error);
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 app.use(express.static(__dirname));
 app.get("/app.js", (_req, res) => {
