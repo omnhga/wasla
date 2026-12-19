@@ -65,6 +65,26 @@
             </div>
             <button class="compose-shortcut" id="openComposer"><span>＋</span> شارك لحظة</button>
           </section>
+
+          <section class="commercial-ads" aria-label="إعلانات الأعمال التجارية">
+            <div class="section-heading">
+              <div><span class="eyebrow">للأعمال التجارية</span><h2>إعلانات وِصال</h2></div>
+              <button class="compose-shortcut" id="openAdDialog">إضافة إعلان</button>
+            </div>
+            <div class="ad-filters" aria-label="تصنيف الإعلانات">
+              <button type="button" class="selected" data-ad-category="الكل">الكل</button>
+              <button type="button" data-ad-category="مطاعم">مطاعم</button>
+              <button type="button" data-ad-category="عقارات">عقارات</button>
+              <button type="button" data-ad-category="سيارات">سيارات</button>
+              <button type="button" data-ad-category="تسوق">تسوق</button>
+              <button type="button" data-ad-category="خدمات">خدمات</button>
+              <button type="button" data-ad-category="وظائف">وظائف</button>
+              <button type="button" data-ad-category="تعليم">تعليم</button>
+            </div>
+            <div class="ads-grid" id="adsGrid">
+              <div class="empty-feed">جارٍ تحميل الإعلانات التجارية…</div>
+            </div>
+          </section>
           
 <!-- شريط القصص / اللحظات القصيرة -->
 <section class="wasla-stories" aria-label="القصص">
@@ -173,6 +193,48 @@
           <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="200" required />
         </label>
         <button class="dialog-submit" type="submit">إنشاء حساب</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="adDialog" aria-labelledby="adDialogTitle">
+      <div class="dialog-heading">
+        <div>
+          <h2 id="adDialogTitle">إضافة إعلان تجاري</h2>
+          <p>سيُعرض الإعلان بعد مراجعة فريق وِصال.</p>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="إغلاق">×</button>
+      </div>
+      <p class="dialog-error" id="adError" role="alert" hidden></p>
+      <form class="dialog-form" id="adForm">
+        <label>عنوان الإعلان
+          <input type="text" name="title" minlength="3" maxlength="120" required />
+        </label>
+        <label>التصنيف
+          <select name="category" required>
+            <option value="مطاعم">مطاعم ومأكولات</option>
+            <option value="عقارات">عقارات</option>
+            <option value="سيارات">سيارات</option>
+            <option value="تسوق">تسوق ومستلزمات</option>
+            <option value="خدمات">خدمات</option>
+            <option value="وظائف">وظائف وتوظيف</option>
+            <option value="تعليم">تعليم وتدريب</option>
+            <option value="عروض">عروض وتخفيضات</option>
+            <option value="أخرى">أخرى</option>
+          </select>
+        </label>
+        <label>الوصف
+          <textarea name="description" maxlength="2000" rows="4" placeholder="اكتب تفاصيل العرض والسعر وخدمة التوصيل إن وجد"></textarea>
+        </label>
+        <label>رقم الهاتف أو واتساب
+          <input type="tel" name="phone" maxlength="30" />
+        </label>
+        <label>رابط الموقع
+          <input type="url" name="link_url" placeholder="https://example.com" />
+        </label>
+        <label>صورة أو فيديو الإعلان
+          <input type="file" name="media" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" />
+        </label>
+        <button class="dialog-submit" type="submit">إرسال للمراجعة</button>
       </form>
     </dialog>
 
