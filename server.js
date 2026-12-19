@@ -544,6 +544,10 @@ app.patch("/api/admin/reports/:id", rejectCrossOrigin, authenticate, requireAdmi
 
 const PORT = process.env.PORT || 3000;
 app.use(express.static(__dirname));
+app.get("/app.js", (_req, res) => {
+  res.sendFile(path.join(__dirname, "app.js"));
+});
+
 app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
