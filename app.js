@@ -246,6 +246,7 @@ async function getVideoDuration(file) {
 }
 
 mediaInput.addEventListener("change", async () => {
+  if (mediaInput.dataset.story === "true") return;
   const file = mediaInput.files?.[0];
   if (!file) return;
   const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"];
@@ -431,8 +432,163 @@ document.querySelector("#todayDate").textContent = new Intl.DateTimeFormat("ar",
   year: "numeric",
 }).format(new Date());
 
+let activeConversationId = null;
+let storyMediaValidationPending = false;
+
+async function refreshFriendSuggestions() {
+  if (!currentUser) {
+    document.querySelector("#friendSuggestions").innerHTML = `<p class="small-muted">سجّل الدخول لرؤية الاقتراحات.</p>`;
+    document.querySelector("#friendCount").textContent = "0 اقتراحات";
+    return;
+  }
+  try {
+    const data = await api("/api/friends/suggestions");
+    document.querySelector("#friendCount").textContent = `${numberText(data.users.length)} اقتراحات`;
+    document.querySelector("#friendSuggestions").innerHTML = data.users.map((user) => `
+      <div class="friend-suggestion" data-user-id="${escapeHtml(user.id)}">
+        <span class="avatar-fallback">${initials(user.display_name)}</span>
+        <strong>${escapeHtml(user.display_name)}</strong>
+        <button type="button" data-add-friend="${escapeHtml(user.id)}">إضافة</button>
+      </div>`).join("") || `<p class="small-muted">لا توجد اقتراحات جديدة الآن.</p>`;
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+document.querySelector("#friendSuggestions").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-add-friend]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await api(`/api/friends/${encodeURIComponent(button.dataset.addFriend)}`, { method: "POST" });
+    button.textContent = "تمت الإضافة";
+    showToast("تم إرسال طلب الصداقة.");
+  } catch (error) {
+    button.disabled = false;
+    showToast(error.message);
+  }
+});
+
+async function refreshStories() {
+  try {
+    const data = await api("/api/stories");
+    const addCard = document.querySelector("#addStoryBtn");
+    document.querySelectorAll(".story-card.dynamic-story").forEach((card) => card.remove());
+    data.stories.forEach((story) => {
+      const card = document.createElement("div");
+      card.className = "story-card dynamic-story";
+      card.innerHTML = story.media_type === "video"
+        ? `<video class="story-media" muted playsinline src="${escapeHtml(story.media_url)}"></video>`
+        : `<img class="story-media" src="${escapeHtml(story.media_url)}" alt="لحظة ${escapeHtml(story.author_name)}" />`;
+      card.insertAdjacentHTML("beforeend", `<span class="story-label">${escapeHtml(story.author_name)}</span>`);
+      addCard.after(card);
+    });
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+document.querySelector("#addStoryBtn").addEventListener("click", () => {
+  if (!currentUser) return openAuth("login");
+  mediaInput.accept = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
+  mediaInput.dataset.story = "true";
+  mediaInput.click();
+});
+
+mediaInput.addEventListener("change", async () => {
+  if (mediaInput.dataset.story !== "true") return;
+  const file = mediaInput.files?.[0];
+  mediaInput.dataset.story = "false";
+  if (!file) return;
+  const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"];
+  if (!allowed.includes(file.type) || file.size > 150 * 1024 * 1024) {
+    showToast("نوع الملف غير مدعوم أو يتجاوز 150 ميغابايت.");
+    mediaInput.value = "";
+    return;
+  }
+  const formData = new FormData();
+  formData.append("media", file);
+  try {
+    await api("/api/stories", { method: "POST", body: formData });
+    mediaInput.value = "";
+    showToast("تمت إضافة اللحظة.");
+    await refreshStories();
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+async function openSocialDialog() {
+  if (!currentUser) return openAuth("login");
+  document.querySelector("#socialDialog").showModal();
+  await refreshConversations();
+}
+
+async function refreshConversations() {
+  try {
+    const data = await api("/api/conversations");
+    const list = document.querySelector("#conversationList");
+    list.innerHTML = data.conversations.map((conversation) => `
+      <button type="button" class="conversation-item" data-conversation-id="${escapeHtml(conversation.id)}">
+        <span class="avatar-fallback">${initials(conversation.display_name)}</span>
+        <span><strong>${escapeHtml(conversation.display_name)}</strong><small>${escapeHtml(conversation.last_message || "ابدأ محادثة")}</small></span>
+      </button>`).join("") || `<p class="small-muted">أضيفي صديقًا لتبدأي المحادثة.</p>`;
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function openConversation(id, name) {
+  activeConversationId = id;
+  document.querySelector("#conversationTitle").textContent = name;
+  document.querySelector("#messageForm").hidden = false;
+  try {
+    const data = await api(`/api/messages/${encodeURIComponent(id)}`);
+    document.querySelector("#messageList").innerHTML = data.messages.map((message) => `
+      <div class="message-bubble ${message.sender_id === currentUser.id ? "mine" : "theirs"}">${escapeHtml(message.body)}</div>`).join("") || `<p class="small-muted">لا توجد رسائل بعد.</p>`;
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+document.querySelector("#conversationList").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-conversation-id]");
+  if (!button) return;
+  openConversation(button.dataset.conversationId, button.querySelector("strong").textContent);
+});
+
+document.querySelector("#messageForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!activeConversationId) return;
+  const form = event.currentTarget;
+  const body = form.elements.body.value.trim();
+  if (!body) return;
+  try {
+    await api(`/api/messages/${encodeURIComponent(activeConversationId)}`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
+    });
+    form.reset();
+    await openConversation(activeConversationId, document.querySelector("#conversationTitle").textContent);
+    await refreshConversations();
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+document.querySelector("#messagesLink").addEventListener("click", (event) => {
+  event.preventDefault();
+  openSocialDialog();
+});
+document.querySelector("#mobileMessagesLink").addEventListener("click", (event) => {
+  event.preventDefault();
+  openSocialDialog();
+});
+
 (async function initialize() {
   await refreshUser();
+  await refreshFriendSuggestions();
+  await refreshStories();
   try {
     await refreshPosts();
   } catch (error) {

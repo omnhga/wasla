@@ -39,7 +39,7 @@
           <p class="side-label">القائمة</p>
           <a class="side-link active" href="#"><span>⌂</span> الرئيسية</a>
           <a class="side-link" href="#discover"><span>✳</span> اكتشف</a>
-          <a class="side-link" href="#messages"><span>▤</span> الرسائل <b>3</b></a>
+          <a class="side-link" href="#messages" id="messagesLink"><span>▤</span> الرسائل</a>
           <a class="side-link" href="#saved"><span>♧</span> المحفوظات</a>
           <a class="side-link admin-nav" id="sidebarAdminLink" href="/admin" hidden><span>⚙</span> لوحة الإدارة</a>
           <div class="sidebar-divider"></div>
@@ -117,6 +117,10 @@
             <div class="guideline-item"><span>⚑</span><div><strong>أبلغ عن المحتوى المؤذي</strong><small>فريق الإشراف يراجع كل بلاغ.</small></div></div>
             <div class="guideline-item"><span>♢</span><div><strong>حسابات موثوقة</strong><small>الحسابات المسيئة قد تُوقف.</small></div></div>
           </section>
+          <section class="side-card friend-suggestions">
+            <div class="card-heading"><h3>اقتراحات الأصدقاء</h3><span id="friendCount">0 اقتراحات</span></div>
+            <div id="friendSuggestions"></div>
+          </section>
           <section class="side-card trending">
             <div class="card-heading"><h3>مواضيع وِصال</h3><span>أفكار للمشاركة</span></div>
             <div class="topic-chip">🌿 يوميات</div>
@@ -131,7 +135,7 @@
         <a class="selected" href="#"><span>⌂</span><small>الرئيسية</small></a>
         <a href="#discover"><span>✳</span><small>اكتشف</small></a>
         <button id="mobileCompose" aria-label="إنشاء منشور">＋</button>
-        <a href="#messages"><span>▤</span><small>الرسائل</small></a>
+        <a href="#messages" id="mobileMessagesLink"><span>▤</span><small>الرسائل</small></a>
         <a href="#profile"><span>◉</span><small>حسابي</small></a>
       </nav>
     </div>
@@ -193,6 +197,24 @@
         </label>
         <button class="dialog-submit" type="submit">إرسال البلاغ</button>
       </form>
+    </dialog>
+
+    <dialog class="app-dialog social-dialog" id="socialDialog" aria-labelledby="socialTitle">
+      <div class="dialog-heading">
+        <h2 id="socialTitle">الرسائل والأصدقاء</h2>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="إغلاق">×</button>
+      </div>
+      <div class="social-layout">
+        <aside class="conversation-list" id="conversationList"></aside>
+        <section class="conversation-panel">
+          <h3 id="conversationTitle">اختر محادثة</h3>
+          <div class="message-list" id="messageList"></div>
+          <form class="message-form" id="messageForm" hidden>
+            <input name="body" maxlength="2000" placeholder="اكتب رسالة..." aria-label="نص الرسالة" required />
+            <button type="submit">إرسال</button>
+          </form>
+        </section>
+      </div>
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
