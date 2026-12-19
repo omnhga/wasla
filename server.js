@@ -14,7 +14,7 @@ const app = express();
 const execFileAsync = promisify(execFile);
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const port = Number(process.env.PORT || 3000);
-const appOrigin = process.env.APP_ORIGIN || `http://localhost:${port}`;
+const appOrigin = process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
 const sessionDurationMs = 1000 * 60 * 60 * 24 * 14;
 const uploadDirectory = path.join(__dirname, "uploads");
 const uploadExtensions = {
@@ -72,6 +72,26 @@ function publicUser(user) {
 
 function validEmail(value) {
   return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+async function initializeDatabase() {
+  const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
+  await pool.query(schema);
+
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (adminEmail || adminPassword) {
+    if (!validEmail(adminEmail) || typeof adminPassword !== "string" || adminPassword.length < 12) {
+      throw new Error("ADMIN_EMAIL and an ADMIN_PASSWORD of at least 12 characters must both be configured.");
+    }
+
+    await pool.query(
+      `INSERT INTO users (display_name, email, password_hash, role)
+       VALUES ('مدير Wasla', $1, $2, 'admin')
+       ON CONFLICT (email) DO NOTHING`,
+      [adminEmail, passwordHash(adminPassword)],
+    );
+  }
 }
 
 async function validateVideoDuration(filePath) {
@@ -552,6 +572,17 @@ app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-app.listen(PORT, () => {
-  console.log(`Wasla listening on port ${PORT}`);
-});
+async function start() {
+  try {
+    await initializeDatabase();
+    app.listen(PORT, () => {
+      console.log(`Wasla listening on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to initialize Wasla:", error);
+    await pool.end();
+    process.exitCode = 1;
+  }
+}
+
+void start();
