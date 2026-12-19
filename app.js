@@ -482,6 +482,10 @@ document.querySelector("#openAdDialog").addEventListener("click", () => {
   document.querySelector("#adDialog").showModal();
 });
 
+document.querySelector("#createAdHeader").addEventListener("click", () => {
+  document.querySelector("#openAdDialog").click();
+});
+
 document.querySelector("#adForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
