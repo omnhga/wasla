@@ -400,6 +400,45 @@ a {
   }
 }
 
+.commercial-cta {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  padding: 9px 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.commercial-cta:hover {
+  background: var(--blue-dark);
+}
+
+.commercial-ads .section-heading {
+  align-items: flex-end;
+}
+
+@media (max-width: 600px) {
+  .commercial-cta {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .commercial-ads .section-heading {
+    align-items: center;
+  }
+
+  .commercial-ads .section-heading h2 {
+    font-size: 18px;
+  }
+
+  .commercial-ads .section-heading .compose-shortcut {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
+
 .app-dialog {
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
