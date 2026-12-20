@@ -40,6 +40,20 @@
 .user-state.admin { background: #f4f0e5; color: #94733b; }
 .admin-toast { position: fixed; right: 50%; bottom: 24px; padding: 10px 16px; border-radius: 9px; background: #242824; color: white; font-size: 10px; opacity: 0; pointer-events: none; transform: translate(50%, 10px); transition: .2s ease; }
 .admin-toast.visible { opacity: 1; transform: translate(50%, 0); }
+.admin-inline-actions { display: flex; align-items: center; gap: 8px; }
+.admin-inline-actions select { height: 34px; border: 1px solid #e7eae4; border-radius: 8px; background: white; color: #68716a; padding: 0 8px; font-size: 10px; }
+.ad-admin-list { display: grid; gap: 10px; }
+.ad-admin-card { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid #f0f1ee; }
+.ad-admin-card:first-child { border-top: 0; }
+.ad-admin-media { width: 150px; max-height: 110px; border-radius: 9px; object-fit: cover; background: #f1f3ef; }
+.ad-admin-info { min-width: 0; }
+.ad-admin-info h3 { margin: 8px 0 5px; font-size: 13px; }
+.ad-admin-info p { margin: 4px 0; color: #777d75; font-size: 10px; line-break: anywhere; }
+.ad-admin-meta { display: flex; flex-wrap: wrap; gap: 7px; color: #8d928b; font-size: 9px; }
+.ad-admin-actions { display: grid; gap: 7px; }
+.ad-admin-actions button { min-width: 74px; padding: 7px 9px; border-radius: 7px; background: white; font-size: 9px; }
+.ad-admin-actions .approve { border: 1px solid #d7e8dc; color: #32805c; }
+.ad-admin-actions .danger { border: 1px solid #f0d7d1; color: #b75f4e; }
 @media (max-width: 560px) {
   .admin-layout { width: calc(100% - 22px); margin-top: 18px; }
   .admin-welcome { min-height: 135px; padding: 20px; }.admin-welcome h1 { font-size: 21px; }
@@ -48,4 +62,9 @@
   .admin-tabs button { padding: 9px 10px; font-size: 10px; }
   .user-state { display: none; }
   .report-actions button { padding: 7px 8px; }
+  .panel-heading { align-items: flex-start; gap: 8px; }
+  .admin-inline-actions { flex-direction: column-reverse; align-items: stretch; }
+  .ad-admin-card { grid-template-columns: 1fr; }
+  .ad-admin-media { width: 100%; max-height: 180px; }
+  .ad-admin-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

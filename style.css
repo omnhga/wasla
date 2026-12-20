@@ -853,3 +853,68 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+.my-ads-toggle {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--blue-dark);
+  padding: 9px 12px;
+  font-weight: 700;
+}
+
+.my-ads-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.my-ad-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.my-ad-row strong,
+.my-ad-row small {
+  display: block;
+}
+
+.my-ad-row small {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.my-ad-status {
+  border-radius: 999px;
+  background: var(--soft-blue);
+  color: var(--blue-dark);
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.my-ad-status.rejected,
+.my-ad-status.expired {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.my-ad-status.pending {
+  background: #fff7ed;
+  color: #b54708;
+}
+
+.my-ad-row button {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff;
+  color: #b42318;
+  padding: 7px 9px;
+}

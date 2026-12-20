@@ -2,6 +2,7 @@
 
 const reportList = document.querySelector("#reportList");
 const userList = document.querySelector("#userList");
+const adAdminList = document.querySelector("#adAdminList");
 let toastTimer;
 
 async function api(url, options = {}) {
@@ -69,6 +70,36 @@ async function loadUsers(query = "") {
     </article>`).join("");
 }
 
+async function loadAds() {
+  adAdminList.innerHTML = '<div class="loading-state">جارٍ تحميل الإعلانات…</div>';
+  const status = document.querySelector("#adStatusFilter").value;
+  const { ads } = await api(`/api/admin/ads?status=${encodeURIComponent(status)}`);
+  document.querySelector("#pendingAdCount").textContent = new Intl.NumberFormat("ar").format(
+    status === "pending" ? ads.length : ads.filter((ad) => ad.status === "pending").length,
+  );
+  if (!ads.length) {
+    adAdminList.innerHTML = '<div class="empty-state">لا توجد إعلانات بهذه الحالة.</div>';
+    return;
+  }
+  adAdminList.innerHTML = ads.map((ad) => `
+    <article class="ad-admin-card" data-ad-id="${escapeHtml(ad.id)}">
+      ${ad.media_url ? `<${ad.media_type === "video" ? "video" : "img"} class="ad-admin-media" ${ad.media_type === "video" ? 'controls playsinline' : ""} src="${escapeHtml(ad.media_url)}" ${ad.media_type === "video" ? "" : 'alt="' + escapeHtml(ad.title) + '"' }></${ad.media_type === "video" ? "video" : "img"}>` : ""}
+      <div class="ad-admin-info">
+        <div class="ad-admin-meta"><span class="report-reason">${escapeHtml(ad.category)}</span><span>${escapeHtml(ad.owner_name)}</span><time>${escapeHtml(dateText(ad.created_at))}</time></div>
+        <h3>${escapeHtml(ad.title)}</h3>
+        ${ad.description ? `<p>${escapeHtml(ad.description)}</p>` : ""}
+        ${ad.phone ? `<p><strong>الهاتف:</strong> ${escapeHtml(ad.phone)}</p>` : ""}
+        ${ad.link_url ? `<p><strong>الرابط:</strong> ${escapeHtml(ad.link_url)}</p>` : ""}
+        <p><strong>الحالة:</strong> ${escapeHtml(ad.status)}</p>
+      </div>
+      <div class="ad-admin-actions">
+        ${ad.status !== "approved" ? '<button class="approve" data-ad-action="approve">قبول ونشر</button>' : ""}
+        ${ad.status !== "rejected" ? '<button class="danger" data-ad-action="reject">رفض</button>' : ""}
+        ${ad.status === "approved" ? '<button class="danger" data-ad-action="expire">إيقاف الإعلان</button>' : ""}
+      </div>
+    </article>`).join("");
+}
+
 async function ensureAdmin() {
   try {
     const { user } = await api("/api/auth/me");
@@ -83,6 +114,8 @@ document.querySelectorAll("[data-panel]").forEach((button) => {
     document.querySelectorAll("[data-panel]").forEach((tab) => tab.classList.toggle("selected", tab === button));
     document.querySelector("#reportsPanel").hidden = button.dataset.panel !== "reports";
     document.querySelector("#usersPanel").hidden = button.dataset.panel !== "users";
+    document.querySelector("#adsPanel").hidden = button.dataset.panel !== "ads";
+    if (button.dataset.panel === "ads") loadAds().catch((error) => showToast(error.message));
   });
 });
 
@@ -130,6 +163,29 @@ userList.addEventListener("click", async (event) => {
     });
     await loadUsers(document.querySelector("#userSearch").value.trim());
     showToast(status === "suspended" ? "تم إيقاف الحساب." : "تمت إعادة تفعيل الحساب.");
+  } catch (error) {
+    showToast(error.message);
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#refreshAds").addEventListener("click", () => loadAds().catch((error) => showToast(error.message)));
+document.querySelector("#adStatusFilter").addEventListener("change", () => loadAds().catch((error) => showToast(error.message)));
+
+adAdminList.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-ad-action]");
+  if (!button) return;
+  const card = button.closest("[data-ad-id]");
+  const action = button.dataset.adAction;
+  if (!window.confirm(action === "approve" ? "هل تريد قبول ونشر هذا الإعلان؟" : action === "reject" ? "هل تريد رفض هذا الإعلان؟" : "هل تريد إيقاف هذا الإعلان؟")) return;
+  button.disabled = true;
+  try {
+    await api(`/api/admin/ads/${encodeURIComponent(card.dataset.adId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action }),
+    });
+    await loadAds();
+    showToast(action === "approve" ? "تم قبول ونشر الإعلان." : action === "reject" ? "تم رفض الإعلان." : "تم إيقاف الإعلان.");
   } catch (error) {
     showToast(error.message);
     button.disabled = false;

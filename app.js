@@ -496,6 +496,7 @@ document.querySelector("#adForm").addEventListener("submit", async (event) => {
     const result = await api("/api/ads", { method: "POST", body: formData });
     document.querySelector("#adDialog").close();
     form.reset();
+    await refreshMyAds();
     showToast(result.message);
   } catch (error) {
     const errorElement = document.querySelector("#adError");
@@ -503,6 +504,49 @@ document.querySelector("#adForm").addEventListener("submit", async (event) => {
     errorElement.hidden = false;
   } finally {
     submitButton.disabled = false;
+  }
+});
+
+async function refreshMyAds() {
+  if (!currentUser) {
+    document.querySelector("#myAdsToggle").hidden = true;
+    document.querySelector("#myAdsList").hidden = true;
+    return;
+  }
+  document.querySelector("#myAdsToggle").hidden = false;
+  try {
+    const data = await api("/api/ads/mine");
+    const list = document.querySelector("#myAdsList");
+    list.innerHTML = data.ads.map((ad) => `
+      <article class="my-ad-row" data-my-ad-id="${escapeHtml(ad.id)}">
+        <div><strong>${escapeHtml(ad.title)}</strong><small>${escapeHtml(ad.category)} · المشاهدات ${numberText(ad.views_count)} · النقرات ${numberText(ad.clicks_count)}</small></div>
+        <span class="my-ad-status ${escapeHtml(ad.status)}">${ad.status === "approved" ? "مقبول ونشط" : ad.status === "pending" ? "قيد المراجعة" : ad.status === "rejected" ? "مرفوض" : "منتهي"}</span>
+        <button type="button" data-delete-ad="${escapeHtml(ad.id)}">حذف</button>
+      </article>`).join("") || `<p class="small-muted">لم تنشر أي إعلانات بعد.</p>`;
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+document.querySelector("#myAdsToggle").addEventListener("click", () => {
+  const list = document.querySelector("#myAdsList");
+  list.hidden = !list.hidden;
+  if (!list.hidden) refreshMyAds();
+});
+
+document.querySelector("#myAdsList").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-delete-ad]");
+  if (!button) return;
+  if (!window.confirm("هل تريد حذف هذا الإعلان؟")) return;
+  button.disabled = true;
+  try {
+    await api(`/api/ads/${encodeURIComponent(button.dataset.deleteAd)}`, { method: "DELETE" });
+    await refreshMyAds();
+    await refreshAds();
+    showToast("تم حذف الإعلان.");
+  } catch (error) {
+    button.disabled = false;
+    showToast(error.message);
   }
 });
 
@@ -701,6 +745,7 @@ document.querySelector("#mobileMessagesLink").addEventListener("click", (event) 
   await refreshFriendSuggestions();
   await refreshStories();
   await refreshAds();
+  await refreshMyAds();
   try {
     await refreshPosts();
   } catch (error) {
