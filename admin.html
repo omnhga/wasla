@@ -27,6 +27,7 @@
       </section>
       <nav class="admin-tabs" aria-label="أقسام الإدارة">
         <button class="selected" data-panel="reports">بلاغات المستخدمين <span id="pendingCount">٠</span></button>
+        <button data-panel="ads">الإعلانات التجارية <span id="pendingAdCount">٠</span></button>
         <button data-panel="users">إدارة الحسابات</button>
       </nav>
       <section class="admin-panel" id="reportsPanel">
@@ -43,6 +44,22 @@
         </div>
         <label class="user-search"><span>⌕</span><input id="userSearch" type="search" placeholder="ابحث بالاسم أو البريد الإلكتروني" /></label>
         <div class="user-list" id="userList"><div class="loading-state">جارٍ تحميل الحسابات…</div></div>
+      </section>
+      <section class="admin-panel" id="adsPanel" hidden>
+        <div class="panel-heading">
+          <div><h2>الإعلانات التجارية</h2><p>راجع الإعلانات قبل ظهورها للجمهور.</p></div>
+          <div class="admin-inline-actions">
+            <select id="adStatusFilter" aria-label="حالة الإعلانات">
+              <option value="pending">قيد المراجعة</option>
+              <option value="approved">مقبولة</option>
+              <option value="rejected">مرفوضة</option>
+              <option value="expired">منتهية</option>
+              <option value="all">الكل</option>
+            </select>
+            <button class="refresh-button" id="refreshAds">تحديث ↻</button>
+          </div>
+        </div>
+        <div class="ad-admin-list" id="adAdminList"><div class="loading-state">جارٍ تحميل الإعلانات…</div></div>
       </section>
       <div class="admin-toast" id="adminToast" role="status" aria-live="polite"></div>
     </main>
