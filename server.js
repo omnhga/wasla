@@ -616,6 +616,20 @@ app.post("/api/ads", rejectCrossOrigin, authenticate, mediaUpload.single("media"
   }
 });
 
+app.delete("/api/ads/:id", rejectCrossOrigin, authenticate, async (request, response, next) => {
+  try {
+    if (!uuidPattern.test(request.params.id)) return response.status(400).json({ error: "الإعلان غير صالح." });
+    const result = await pool.query(
+      "DELETE FROM ads WHERE id = $1 AND owner_id = $2 RETURNING id",
+      [request.params.id, request.user.id],
+    );
+    if (!result.rowCount) return response.status(404).json({ error: "الإعلان غير موجود أو لا يمكنك حذفه." });
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/ads/mine", authenticate, async (request, response, next) => {
   try {
     const result = await pool.query(
